@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Guess What? - 4D Number Guessing Game</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body {
@@ -86,31 +83,49 @@
 </head>
 <body class="text-gray-900">
 
+<!-- Firebase Module Scripts -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-analytics.js";
+  import { 
+    getAuth, 
+    createUserWithEmailAndPassword, 
+    signInWithEmailAndPassword, 
+    sendPasswordResetEmail, 
+    signOut, 
+    onAuthStateChanged 
+  } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
+  import { 
+    getFirestore, 
+    doc, 
+    setDoc, 
+    getDoc, 
+    updateDoc, 
+    increment 
+  } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
+
+  // Firebase Config
+  const firebaseConfig = {
+    apiKey: "AIzaSyA4qsSSjdGtu_8NnB0dfJGDFzZYUp9v8yw",
+    authDomain: "guess-what-1.firebaseapp.com",
+    projectId: "guess-what-1",
+    storageBucket: "guess-what-1.firebasestorage.app",
+    messagingSenderId: "948118979596",
+    appId: "1:948118979596:web:cf30e5453f04f4820e1a29",
+    measurementId: "G-WKLQVL0W4N"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  // Make Firebase available globally for non-module code
+  window.firebaseApp = { auth, db, doc, getDoc, updateDoc, increment };
+</script>
+
 <div id="app" class="min-h-screen flex flex-col">
-  <!-- Firebase Scripts -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
-    import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-analytics.js";
-    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, getDoc, updateDoc, increment } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyA4qsSSjdGtu_8NnB0dfJGDFzZYUp9v8yw",
-      authDomain: "guess-what-1.firebaseapp.com",
-      projectId: "guess-what-1",
-      storageBucket: "guess-what-1.firebasestorage.app",
-      messagingSenderId: "948118979596",
-      appId: "1:948118979596:web:cf30e5453f04f4820e1a29",
-      measurementId: "G-WKLQVL0W4N"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const analytics = getAnalytics(app);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
-    window.firebaseApp = { auth, db }; // Make available globally for non-module scripts
-  </script>
-
   <!-- Modal for notifications -->
   <div id="modal" class="modal-overlay hidden">
     <div class="modal text-center">
@@ -120,7 +135,7 @@
     </div>
   </div>
 
-  <!-- Login/Register Page -->
+  <!-- Auth Page (Login/Register) -->
   <section id="authPage" class="min-h-screen flex items-center justify-center bg-gray-100 p-6">
     <div class="max-w-md w-full bg-white rounded-lg shadow-lg p-8">
       <div class="flex mb-6">
@@ -159,7 +174,7 @@
     </div>
   </section>
 
-  <!-- Dashboard / Game Page -->
+  <!-- Dashboard Page -->
   <section id="dashboardPage" class="min-h-screen bg-white rounded-t-3xl p-6 max-w-6xl mx-auto mt-6 shadow-lg fade-in hidden">
     <!-- NAVIGATION -->
     <nav class="bg-white shadow-md px-6 py-4 flex justify-between items-center mb-6">
@@ -173,7 +188,7 @@
       </div>
     </nav>
 
-    <!-- WELCOME MESSAGE -->
+    <!-- WELCOME MESSAGE AND COUNTDOWN -->
     <div id="welcomeMsg" class="text-center mb-8">
       <p class="text-lg text-gray-600">Welcome back, <span id="welcomeUsername" class="font-semibold text-purple-700"></span>!</p>
       <p id="nextDraw" class="text-sm text-gray-500"></p>
@@ -299,29 +314,30 @@
         </form>
       </div>
     </section>
-
-    <!-- FOOTER -->
-    <footer class="bg-gray-800 text-white text-center py-6 mt-12">
-      <p>&copy; 2024 Guess What? Project. Play responsibly!</p>
-      <p class="text-sm mt-2">Enjoy real-time draws and passive income features.</p>
-    </footer>
   </section>
+
+  <!-- FOOTER -->
+  <footer class="bg-gray-800 text-white text-center py-6 mt-12">
+    <p>&copy; 2024 Guess What? Project. Play responsibly!</p>
+    <p class="text-sm mt-2">Enjoy real-time draws and passive income features.</p>
+  </footer>
 </div>
 
 <script>
 (() => {
-  // Wait for Firebase to load
+  // Wait for DOM to load
   document.addEventListener('DOMContentLoaded', () => {
-    const { auth, db } = window.firebaseApp;
+    const { auth, db, doc, getDoc, updateDoc, increment } = window.firebaseApp;
     let user = null;
+    let userData = { points: 25, agents: 0, agentUsesToday: 0, stakedPoints: 0, incomeLog: [] };
     let guesses = Array(25).fill(null).map(() => ({ number: '', type: '4D' }));
     let nextDrawHours = [12, 18];
     let lastWinning = { '4D': '----', '3D': '----', '2D': '--', drawTime: '----' };
-    let agentIncomes = [];
     let interval = null;
-    let userData = { points: 25, agents: 0, agentUsesToday: 0, stakedPoints: 0, incomeLog: [] };
+    let solPrice = 0, aoPrice = 0;
 
-    // DOM Elements (Compiled from all sections)
+    // DOM Elements
+    const app = document.getElementById('app');
     const modal = document.getElementById('modal');
     const modalTitle = document.getElementById('modalTitle');
     const modalMessage = document.getElementById('modalMessage');
@@ -331,18 +347,15 @@
     const welcomeMsg = document.getElementById('welcomeMsg');
     const welcomeUsername = document.getElementById('welcomeUsername');
     const nextDraw = document.getElementById('nextDraw');
-
     const profilePage = document.getElementById('profilePage');
     const gamePage = document.getElementById('gamePage');
     const agentPage = document.getElementById('agentPage');
     const depositPage = document.getElementById('depositPage');
-
     const navProfileBtn = document.getElementById('navProfileBtn');
     const navGameBtn = document.getElementById('navGameBtn');
     const navAgentBtn = document.getElementById('navAgentBtn');
     const navDepositBtn = document.getElementById('navDepositBtn');
     const navLogoutBtn = document.getElementById('navLogoutBtn');
-
     const tabRegister = document.getElementById('tab-register');
     const tabLogin = document.getElementById('tab-login');
     const registerForm = document.getElementById('registerForm');
@@ -353,14 +366,12 @@
     const regPassword = document.getElementById('regPassword');
     const loginEmail = document.getElementById('loginEmail');
     const loginPassword = document.getElementById('loginPassword');
-
     const profileUsername = document.getElementById('profileUsername');
     const profilePoints = document.getElementById('profilePoints');
     const profileAgents = document.getElementById('profileAgents');
     const profileAgentUses = document.getElementById('profileAgentUses');
     const maxUses = document.getElementById('maxUses');
     const editProfileBtn = document.getElementById('editProfileBtn');
-
     const guessColumns = document.getElementById('guessColumns');
     const submitGuessesBtn = document.getElementById('submitGuessesBtn');
     const clearGuessesBtn = document.getElementById('clearGuessesBtn');
@@ -375,7 +386,6 @@
     const winningsSection = document.getElementById('winningsSection');
     const userWinnings = document.getElementById('userWinnings');
     const countdown = document.getElementById('countdown');
-
     const ownedAgents = document.getElementById('ownedAgents');
     const agentUsesToday = document.getElementById('agentUsesToday');
     const maxLives = document.getElementById('maxLives');
@@ -385,7 +395,6 @@
     const passiveIncomeLogEl = document.getElementById('passiveIncomeLog');
     const claimIncomeBtn = document.getElementById('claimIncomeBtn');
     const stakeDisplay = document.getElementById('stakeDisplay');
-
     const depositForm = document.getElementById('depositForm');
     const depositAmount = document.getElementById('depositAmount');
     const paymentMethod = document.getElementById('paymentMethod');
@@ -394,7 +403,7 @@
     // Utils
     function showModal(title, message) {
       modalTitle.textContent = title;
-      modalMessage.textContent = message;
+      modalMessage.textContent = message || '';
       modal.classList.remove('hidden');
       modal.querySelector('.modal').classList.add('shake');
     }
@@ -406,54 +415,34 @@
       const page = document.getElementById(pageId);
       if (page) page.classList.remove('hidden');
     }
-
-    function checkAuth() {
-      onAuthStateChanged(auth, async (firebaseUser) => {
-        if (firebaseUser) {
-          user = firebaseUser;
-          const userDoc = await getDoc(doc(db, "users", user.uid));
-          if (userDoc.exists()) userData = userDoc.data();
-          updateUIForDashboard();
-        } else {
-          user = null;
-          updateUIForAuth();
-        }
-      });
+    function generateRandom4D() {
+      return String(Math.floor(Math.random() * 10000)).padStart(4, '0');
     }
-
-    function updateUIForAuth() {
-      authPage.classList.remove('hidden');
-      dashboardPage.classList.add('hidden');
+    function getNextDrawTime() {
+      const now = new Date();
+      const utcHour = now.getUTCHours();
+      let nextHour = utcHour < 12 ? 12 : (utcHour < 18 ? 18 : 12);
+      let nextDraw = new Date(now);
+      if (utcHour >= 18) nextDraw.setUTCDate(nextDraw.getUTCDate() + 1);
+      nextDraw.setUTCHours(nextHour, 0, 0, 0);
+      return nextDraw;
     }
-
-    function updateUIForDashboard() {
-      authPage.classList.add('hidden');
-      dashboardPage.classList.remove('hidden');
-      welcomeUsername.textContent = userData.username || '';
-      pointsBalance.textContent = userData.points.toLocaleString();
-      showPage('gamePage');
-      renderGuessColumns();
-      updateProfileDisplay();
-      updateAgentDisplay();
-      updateNextDraw();
-      interval = setInterval(updateCountdown, 1000);
+    function updateCountdown() {
+      const nextDrawDate = getNextDrawTime();
+      const now = new Date();
+      const diff = nextDrawDate - now;
+      if (diff <= 0) {
+        countdown.textContent = 'Drawing now!';
+        const winning = { '4D': generateRandom4D(), '3D': generateRandom4D().slice(-3), '2D': generateRandom4D().slice(-2), drawTime: new Date().toISOString() };
+        lastWinning = winning;
+        updateLastWinning();
+        return;
+      }
+      const hours = Math.floor(diff / 3600000);
+      const minutes = Math.floor((diff % 3600000) / 60000);
+      const seconds = Math.floor((diff % 60000) / 1000);
+      countdown.textContent = `${hours}h ${minutes}m ${seconds}s`;
     }
-
-    function updateProfileDisplay() {
-      profileUsername.value = userData.username;
-      profilePoints.value = userData.points;
-      profileAgents.textContent = userData.agents || 0;
-      profileAgentUses.textContent = userData.agentUsesToday || 0;
-      maxUses.textContent = (userData.agents || 0) * 2;
-      stakeDisplay.textContent = userData.stakedPoints || 0;
-    }
-
-    function updateAgentDisplay() {
-      ownedAgents.textContent = userData.agents || 0;
-      agentUsesToday.textContent = userData.agentUsesToday || 0;
-      maxLives.textContent = (userData.agents || 0) * 2;
-    }
-
     function renderGuessColumns() {
       guessColumns.innerHTML = '';
       guesses.forEach((guess, i) => {
@@ -489,53 +478,69 @@
         guessColumns.appendChild(col);
       });
     }
-
-    function updatePassiveIncomeLog() {
-      passiveIncomeLogEl.innerHTML = (userData.incomeLog || []).length ? userData.incomeLog.map(inc => `<li class="p-1">${inc.date}: +${inc.amount} points (${inc.rate}%)</li>`).join('') : '<li class="text-gray-500">No income yet. Stake points!</li>';
+    function updateProfileDisplay() {
+      profileUsername.value = userData.username;
+      profilePoints.value = userData.points;
+      profileAgents.textContent = userData.agents || 0;
+      profileAgentUses.textContent = userData.agentUsesToday || 0;
+      maxUses.textContent = (userData.agents || 0) * 2;
+      stakeDisplay.textContent = userData.stakedPoints || 0;
     }
-
-    function generateRandom4D() {
-      return String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+    function updateAgentDisplay() {
+      ownedAgents.textContent = userData.agents || 0;
+      agentUsesToday.textContent = userData.agentUsesToday || 0;
+      maxLives.textContent = (userData.agents || 0) * 2;
     }
-
-    function getNextDrawTime() {
-      const now = new Date();
-      const utcHour = now.getUTCHours();
-      let nextHour = utcHour < 12 ? 12 : (utcHour < 18 ? 18 : 12);
-      let nextDraw = new Date(now);
-      if (utcHour >= 18) nextDraw.setUTCDate(nextDraw.getUTCDate() + 1);
-      nextDraw.setUTCHours(nextHour, 0, 0, 0);
-      return nextDraw;
-    }
-
-    function updateCountdown() {
-      const nextDrawDate = getNextDrawTime();
-      const now = new Date();
-      const diff = nextDrawDate - now;
-      if (diff <= 0) {
-        countdown.textContent = 'Drawing now!';
-        const winning = { '4D': generateRandom4D(), '3D': generateRandom4D().slice(-3), '2D': generateRandom4D().slice(-2), drawTime: new Date().toISOString() };
-        lastWinning = winning;
-        updateLastWinning();
-        return;
-      }
-      const hours = Math.floor(diff / 3600000);
-      const minutes = Math.floor((diff % 3600000) / 60000);
-      const seconds = Math.floor((diff % 60000) / 1000);
-      countdown.textContent = `${hours}h ${minutes}m ${seconds}s`;
-    }
-
     function updateLastWinning() {
       lastWinningNumber.textContent = lastWinning['4D'];
       lastWinning3D.textContent = lastWinning['4D'].slice(-3);
       lastWinning2D.textContent = lastWinning['4D'].slice(-2);
       drawTime.textContent = new Date(lastWinning.drawTime).toLocaleString();
     }
-
-    function updateNextDraw() {
-      const nextDrawTimeStr = getNextDrawTime().toLocaleString();
-      nextDraw.innerHTML = `Next draw: ${nextDrawTimeStr}`;
+    function updatePoints() {
+      pointsBalance.textContent = userData.points.toLocaleString();
     }
+    function updatePassiveIncomeLog() {
+      passiveIncomeLogEl.innerHTML = (userData.incomeLog || []).length ? userData.incomeLog.map(inc => `<li class="p-1">${inc.date}: +${inc.amount} points (${inc.rate}%)</li>`).join('') : '<li class="text-gray-500">No income yet. Stake points!</li>';
+    }
+    function updateCryptoPrices() {
+      const amt = parseFloat(depositAmount.value);
+      if (paymentMethod.value === 'sol' && solPrice > 0) {
+        cryptoInfo.textContent = `Approx. ${(amt / solPrice).toFixed(6)} $SOL`;
+      } else if (paymentMethod.value === 'ao' && aoPrice > 0) {
+        cryptoInfo.textContent = `Approx. ${(amt / aoPrice).toFixed(6)} $AO`;
+      } else {
+        cryptoInfo.textContent = '';
+      }
+    }
+
+    // Auth State Listener
+    auth.onAuthStateChanged(async (firebaseUser) => {
+      if (firebaseUser) {
+        user = firebaseUser;
+        const userDoc = await getDoc(doc(db, "users", user.uid));
+        if (userDoc.exists()) {
+          userData = userDoc.data();
+        } else {
+          userData = { username: user.email.split('@')[0], points: 25, agents: 0, agentUsesToday: 0, stakedPoints: 0, incomeLog: [] };
+          await setDoc(doc(db, "users", user.uid), userData);
+        }
+        authPage.classList.add('hidden');
+        dashboardPage.classList.remove('hidden');
+        welcomeUsername.textContent = userData.username;
+        updateProfileDisplay();
+        updateAgentDisplay();
+        updatePoints();
+        renderGuessColumns();
+        showPage('gamePage');
+        interval = setInterval(updateCountdown, 1000);
+        updateCountdown();
+      } else {
+        authPage.classList.remove('hidden');
+        dashboardPage.classList.add('hidden');
+        if (interval) clearInterval(interval);
+      }
+    });
 
     // Auth Events
     tabRegister.addEventListener('click', () => {
@@ -544,64 +549,47 @@
       registerForm.classList.remove('hidden');
       loginForm.classList.add('hidden');
     });
-
     tabLogin.addEventListener('click', () => {
       tabLogin.classList.add('border-blue-600', 'text-blue-600');
       tabRegister.classList.remove('border-blue-600', 'text-blue-600');
       loginForm.classList.remove('hidden');
       registerForm.classList.add('hidden');
     });
-
     registerForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const username = regUsername.value.trim();
       const email = regEmail.value.trim();
       const password = regPassword.value;
-      if (!username || !password) {
-        showModal('Error', 'Please fill in all fields.');
-        return;
-      }
+      if (!username) return showModal('Error', 'Username required.');
       try {
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        const user = userCredential.user;
-        await setDoc(doc(db, "users", user.uid), {
-          username,
-          email,
-          points: 25,
-          agents: 0,
-          agentUsesToday: 0,
-          stakedPoints: 0,
-          incomeLog: [],
-          createdAt: new Date(),
-        });
-        showModal('Success!', 'Registration successful.');
+        await createUserWithEmailAndPassword(auth, email, password);
+        await updateDoc(doc(db, "users", auth.currentUser.uid), { username });
+        showModal('Success!', 'Registered successfully.');
         registerForm.reset();
         tabLogin.click();
       } catch (error) {
         showModal('Error', error.message);
       }
     });
-
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = loginEmail.value.trim();
       const password = loginPassword.value;
       try {
         await signInWithEmailAndPassword(auth, email, password);
-        showModal('Success!', 'Login successful.');
+        showModal('Success!', 'Logged in.');
         loginForm.reset();
       } catch (error) {
         showModal('Error', error.message);
       }
     });
-
     forgotPasswordLink.addEventListener('click', async (e) => {
       e.preventDefault();
       const email = prompt('Enter your email for password reset:');
       if (email) {
         try {
           await sendPasswordResetEmail(auth, email);
-          showModal('Email Sent', 'Check your email for reset instructions.');
+          showModal('Email sent', 'Check your email.');
         } catch (error) {
           showModal('Error', error.message);
         }
@@ -614,78 +602,60 @@
     navAgentBtn.addEventListener('click', () => { showPage('agentPage'); updateAgentDisplay(); updatePassiveIncomeLog(); });
     navDepositBtn.addEventListener('click', () => showPage('depositPage'));
     navLogoutBtn.addEventListener('click', async () => {
-      clearInterval(interval);
       await signOut(auth);
+      user = null;
+      userData = {};
+      guesses = Array(25).fill(null).map(() => ({ number: '', type: '4D' }));
     });
+    editProfileBtn.addEventListener('click', () => showModal('Info', 'Editing coming soon.'));
 
-    editProfileBtn.addEventListener('click', () => {
-      showModal('Info', 'Feature coming soon!');
+    buyPointsBtn.addEventListener('click', async () => {
+      if (!user) return;
+      const userRef = doc(db, "users", user.uid);
+      await updateDoc(userRef, {
+        points: increment(100)
+      });
+      userData.points += 100;
+      updatePoints();
+      showModal('Success', '100 points added.');
     });
-
-    buyPointsBtn.addEventListener('click', () => {
-      showModal('Info', 'Redirect to payment gateway.');
-    });
-
     submitGuessesBtn.addEventListener('click', async () => {
       const validGuesses = guesses.filter(g => g.number && g.number.length === { '4D': 4, '3D': 3, '2D': 2 }[g.type]);
-      if (validGuesses.length === 0) {
-        gameFeedback.textContent = 'Fill at least one column!';
-        return;
-      }
-      if (userData.points < validGuesses.length) {
-        gameFeedback.textContent = 'Not enough points!';
-        return;
-      }
+      if (!validGuesses.length) return showModal('Error', 'Fill at least one column!');
+      if (userData.points < validGuesses.length) return showModal('Error', 'Not enough points!');
       userData.points -= validGuesses.length;
       const winning = lastWinning;
       let totalWin = 0;
       validGuesses.forEach(g => {
         const mult = { '4D': 100000, '3D': 10000, '2D': 1000 }[g.type];
-        if (g.number === winning[g.type]) {
-          totalWin += mult;
-        }
+        if (g.number === winning[g.type]) totalWin += mult;
       });
       userData.points += totalWin;
       await updateDoc(doc(db, "users", user.uid), { points: increment(totalWin - validGuesses.length) });
-      gameFeedback.textContent = '';
-      pointsBalance.textContent = userData.points.toLocaleString();
-      if (totalWin > 0) {
-        winningsSection.classList.remove('hidden');
-        userWinnings.textContent = totalWin.toLocaleString();
-      }
-      showModal('Results!', `Winning: ${winning['4D']}. You won ${totalWin} points!`);
+      userWinnings.textContent = totalWin.toLocaleString();
+      winningsSection.classList.toggle('hidden', totalWin === 0);
+      if (totalWin > 0) showModal('Congrats!', `You won ${totalWin.toLocaleString()} points!`);
+      updatePoints();
     });
-
     clearGuessesBtn.addEventListener('click', () => {
       guesses.forEach(g => { g.number = ''; g.type = '4D'; });
       renderGuessColumns();
     });
-
     buyAgentBtn.addEventListener('click', async () => {
       userData.agents += 1;
       userData.points += 250;
       await updateDoc(doc(db, "users", user.uid), { agents: increment(1), points: increment(250) });
       updateAgentDisplay();
-      updateProfileDisplay();
-      showModal('Purchase Successful', 'Agent added!');
+      updatePoints();
+      showModal('Success', 'Agent purchased!');
     });
-
     stakeForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const stake = parseInt(stakePointsInput.value);
-      if (isNaN(stake) || stake < 1) {
-        showModal('Error', 'Invalid stake amount.');
-        return;
-      }
-      if (stake > userData.points) {
-        showModal('Error', 'Insufficient points.');
-        return;
-      }
-      const maxUses = userData.agents * 2;
-      if (userData.agentUsesToday >= maxUses) {
-        showModal('Error', 'Max uses today reached.');
-        return;
-      }
+      if (!stake || stake < 1) return showModal('Error', 'Invalid stake.');
+      if (stake > userData.points) return showModal('Error', 'Insufficient points.');
+      const maxUses = (userData.agents || 0) * 2;
+      if (userData.agentUsesToday >= maxUses) return showModal('Error', 'Max uses today.');
       userData.points -= stake;
       userData.agentUsesToday += 1;
       const rate = Math.random() * 4 + 1;
@@ -696,59 +666,44 @@
         points: increment(-stake + income),
         agentUsesToday: increment(1),
         stakedPoints: increment(stake + income),
-        incomeLog: userData.incomeLog,
+        incomeLog: userData.incomeLog
       });
       updateAgentDisplay();
       updatePassiveIncomeLog();
-      showModal('Income!', `Earned ${income} points at ${rate.toFixed(2)}%.`);
+      updatePoints();
+      showModal('Income Gained!', `Earned ${income} points at ${rate.toFixed(2)}%. New stake: ${userData.stakedPoints}`);
     });
-
     claimIncomeBtn.addEventListener('click', () => {
       userData.incomeLog = [];
       showModal('Claimed!', 'Income logged.');
     });
+    depositForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const amt = parseFloat(depositAmount.value);
+      if (amt < 1) return showModal('Error', 'Min $1.');
+      const points = amt * 10;
+      await updateDoc(doc(db, "users", user.uid), { points: increment(Math.floor(points)) });
+      userData.points += Math.floor(points);
+      updatePoints();
+      showModal('Deposit Success!', `${Math.floor(points)} points added.`);
+    });
 
-    // Deposit with crypto prices
-    let solPrice = 0, aoPrice = 0;
+    // Deposit Crypto Handling
     async function fetchCryptoPrices() {
       try {
         const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana,aurora&vs_currencies=usd');
         const data = await res.json();
-        solPrice = data.solana?.usd || 0;
-        aoPrice = data.aurora?.usd || 0;
+        solPrice = data?.solana?.usd || 0;
+        aoPrice = data?.aurora?.usd || 0;
       } catch {
-        console.log('Failed to fetch prices');
       }
+      setTimeout(fetchCryptoPrices, 60000); // Update every minute
     }
     fetchCryptoPrices();
-    depositAmount.addEventListener('input', () => {
-      const usd = parseFloat(depositAmount.value);
-      if (paymentMethod.value === 'sol') {
-        cryptoInfo.textContent = `Approx. ${ (usd / solPrice).toFixed(6) } $SOL`;
-      } else if (paymentMethod.value === 'ao') {
-        cryptoInfo.textContent = `Approx. ${ (usd / aoPrice).toFixed(6) } $AO`;
-      }
-    });
-    paymentMethod.addEventListener('change', () => depositAmount.dispatchEvent(new Event('input')));
-
-    depositForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const usd = parseFloat(depositAmount.value);
-      if (usd < 1) {
-        showModal('Error', 'Min $1.');
-        return;
-      }
-      const points = usd * 10;
-      await updateDoc(doc(db, "users", user.uid), { points: increment(points) });
-      userData.points += points;
-      pointsBalance.textContent = userData.points.toLocaleString();
-      showModal('Deposit!', `Credited ${points} points.`);
-    });
+    depositAmount.addEventListener('input', updateCryptoPrices);
+    paymentMethod.addEventListener('change', updateCryptoPrices);
 
     closeModalBtn.addEventListener('click', hideModal);
-
-    // Check auth on load
-    checkAuth();
   });
 })();
 </script>
