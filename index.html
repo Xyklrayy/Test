@@ -1,281 +1,757 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Guess What Game</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        body {
-            font-family: 'Arial', sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            margin: 0;
-        }
-        #canvas {
-            border: 3px solid white;
-            border-radius: 10px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-            background: white;
-        }
-        .fade-in {
-            animation: fadeIn 1s ease-in-out;
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-        #hint {
-            display: none;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guess What? - 4D Number Guessing Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      font-family: 'Inter', sans-serif;
+    }
+    .fade-in {
+      animation: fadeIn 0.8s ease-in-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .shake {
+      animation: shake 0.5s;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      50% { transform: translateX(5px); }
+      75% { transform: translateX(-5px); }
+    }
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    .modal {
+      background: white;
+      padding: 2rem;
+      border-radius: 1rem;
+      max-width: 500px;
+      width: 90%;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    }
+    #guessColumns {
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .guess-column.complete {
+      background: #d1fae5;
+    }
+    .draw-result {
+      animation: popIn 0.5s ease-out;
+    }
+    @keyframes popIn {
+      from { transform: scale(0.8); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    /* Scrollbar styling */
+    ::-webkit-scrollbar {
+      width: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #c4c4c4;
+      border-radius: 5px;
+    }
+    .confetti {
+      animation: confetti 3s ease-out;
+    }
+    @keyframes confetti {
+      0% { transform: translateY(0) rotate(0deg); }
+      100% { transform: translateY(100vh) rotate(360deg); }
+    }
+  </style>
 </head>
-<body class="bg-gray-100">
-    <div class="bg-white p-8 rounded-3xl shadow-2xl max-w-md w-full text-center fade-in">
-        <h1 class="text-4xl font-bold text-gray-800 mb-4">Guess What!</h1>
-        <p class="text-gray-600 mb-6">Look at the drawing on the canvas below and guess what it is!</p>
-        
-        <!-- Canvas for drawing the object -->
-        <canvas id="canvas" width="300" height="200" class="mb-6"></canvas>
-        
-        <!-- Input and buttons -->
-        <input type="text" id="guessInput" placeholder="Type your guess here..." class="w-full p-3 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-blue-500 mb-4 text-lg">
-        <div class="flex justify-center gap-4 mb-6">
-            <button id="submitBtn" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-xl transition duration-300">Submit Guess</button>
-            <button id="hintBtn" class="bg-yellow-500 hover:bg-yellow-700 text-white font-bold py-2 px-6 rounded-xl transition duration-300">Hint</button>
+<body class="text-gray-900">
+
+<div id="app" class="min-h-screen flex flex-col">
+  <!-- Firebase Scripts -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-analytics.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, increment } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA4qsSSjdGtu_8NnB0dfJGDFzZYUp9v8yw",
+      authDomain: "guess-what-1.firebaseapp.com",
+      projectId: "guess-what-1",
+      storageBucket: "guess-what-1.firebasestorage.app",
+      messagingSenderId: "948118979596",
+      appId: "1:948118979596:web:cf30e5453f04f4820e1a29",
+      measurementId: "G-WKLQVL0W4N"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const analytics = getAnalytics(app);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    window.firebaseApp = { auth, db }; // Make available globally for non-module scripts
+  </script>
+
+  <!-- Modal for notifications -->
+  <div id="modal" class="modal-overlay hidden">
+    <div class="modal text-center">
+      <h3 id="modalTitle" class="text-2xl font-bold mb-4 text-purple-700"></h3>
+      <p id="modalMessage" class="text-gray-700 mb-6"></p>
+      <button id="closeModalBtn" class="bg-purple-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-purple-700 transition">OK</button>
+    </div>
+  </div>
+
+  <!-- Login/Register Page -->
+  <section id="authPage" class="min-h-screen flex items-center justify-center bg-gray-100 p-6">
+    <div class="max-w-md w-full bg-white rounded-lg shadow-lg p-8">
+      <div class="flex mb-6">
+        <button id="tab-register" class="flex-1 py-2 font-semibold border-b-2 border-blue-600 text-blue-600">Register</button>
+        <button id="tab-login" class="flex-1 py-2 font-semibold border-b-2 border-transparent hover:border-blue-600">Login</button>
+      </div>
+      <form id="registerForm" class="">
+        <div class="mb-4">
+          <label for="regUsername" class="block text-gray-700 font-medium mb-1">Username</label>
+          <input type="text" id="regUsername" name="username" required class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
-        
-        <!-- Score and feedback -->
-        <p id="score" class="text-xl text-green-600 mb-2">Score: 0</p>
-        <p id="feedback" class="text-lg text-gray-800 mb-2"></p>
-        <p id="hint" class="text-sm text-orange-600"></p>
-        
-        <!-- Progress indicators -->
-        <div class="mt-6">
-            <p class="text-sm text-gray-500">Attempts: <span id="attempts">0</span>/3</p>
-            <button id="resetBtn" class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-xl mt-4 transition duration-300">New Game</button>
+        <div class="mb-4">
+          <label for="regEmail" class="block text-gray-700 font-medium mb-1">Email</label>
+          <input type="email" id="regEmail" name="email" required class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
-        
-        <!-- Instructions -->
-        <div class="mt-8 text-left bg-gray-50 p-4 rounded-xl">
-            <h3 class="text-lg font-semibold text-gray-700 mb-2">How to Play:</h3>
-            <ul class="text-sm text-gray-600 space-y-1">
-                <li>• A random object will be drawn on the canvas.</li>
-                <li>• Guess the object by typing its name (e.g., "ball", "house").</li>
-                <li>• Correct guess: +10 points, new object appears.</li>
-                <li>• Wrong guess: Try again (up to 3 attempts) or use hint.</li>
-                <li>• Hint gives a clue, but costs 2 points.</li>
-                <li>• Click "New Game" to restart with score reset.</li>
-            </ul>
+        <div class="mb-6">
+          <label for="regPassword" class="block text-gray-700 font-medium mb-1">Password</label>
+          <input type="password" id="regPassword" name="password" required minlength="6" class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
+        <button type="submit" class="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 transition">Register</button>
+      </form>
+      <form id="loginForm" class="hidden">
+        <div class="mb-4">
+          <label for="loginEmail" class="block text-gray-700 font-medium mb-1">Email</label>
+          <input type="email" id="loginEmail" name="email" required class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div class="mb-4">
+          <label for="loginPassword" class="block text-gray-700 font-medium mb-1">Password</label>
+          <input type="password" id="loginPassword" name="password" required class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div class="mb-6 text-right">
+          <a href="#" id="forgotPasswordLink" class="text-sm text-blue-600 hover:underline">Forgot Password?</a>
+        </div>
+        <button type="submit" class="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 transition">Login</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Dashboard / Game Page -->
+  <section id="dashboardPage" class="min-h-screen bg-white rounded-t-3xl p-6 max-w-6xl mx-auto mt-6 shadow-lg fade-in hidden">
+    <!-- NAVIGATION -->
+    <nav class="bg-white shadow-md px-6 py-4 flex justify-between items-center mb-6">
+      <h1 class="text-3xl font-bold text-purple-700">🤔 Guess What?</h1>
+      <div class="space-x-4">
+        <button id="navProfileBtn" class="text-purple-700 hover:underline font-semibold">Profile</button>
+        <button id="navGameBtn" class="text-purple-700 hover:underline font-semibold">Game</button>
+        <button id="navAgentBtn" class="text-purple-700 hover:underline font-semibold">AI Permaweb</button>
+        <button id="navDepositBtn" class="text-purple-700 hover:underline font-semibold">Deposit</button>
+        <button id="navLogoutBtn" class="text-red-600 hover:underline font-semibold">Logout</button>
+      </div>
+    </nav>
+
+    <!-- WELCOME MESSAGE -->
+    <div id="welcomeMsg" class="text-center mb-8">
+      <p class="text-lg text-gray-600">Welcome back, <span id="welcomeUsername" class="font-semibold text-purple-700"></span>!</p>
+      <p id="nextDraw" class="text-sm text-gray-500"></p>
     </div>
 
-    <script>
-        const canvas = document.getElementById('canvas');
-        const ctx = canvas.getContext('2d');
-        const guessInput = document.getElementById('guessInput');
-        const submitBtn = document.getElementById('submitBtn');
-        const hintBtn = document.getElementById('hintBtn');
-        const resetBtn = document.getElementById('resetBtn');
-        const scoreEl = document.getElementById('score');
-        const feedbackEl = document.getElementById('feedback');
-        const hintEl = document.getElementById('hint');
-        const attemptsEl = document.getElementById('attempts');
+    <!-- PROFILE SUBPAGE -->
+    <section id="profilePage" class="hidden max-w-md mx-auto">
+      <h2 class="text-4xl font-bold mb-6 text-purple-700 text-center">Your Profile</h2>
+      <div class="bg-purple-50 p-6 rounded-lg shadow-inner">
+        <form id="profileForm" class="space-y-6">
+          <div>
+            <label class="block font-semibold mb-2 text-gray-700">Username</label>
+            <input type="text" id="profileUsername" readonly class="w-full p-3 border border-gray-300 rounded-lg bg-gray-100 cursor-not-allowed shadow-sm" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-2 text-gray-700">Total Points</label>
+            <input type="number" id="profilePoints" readonly class="w-full p-3 border border-gray-300 rounded-lg bg-gray-100 cursor-not-allowed shadow-sm" />
+          </div>
+          <div class="flex justify-between">
+            <p class="text-gray-600">Agents Owned: <span id="profileAgents" class="font-bold">0</span></p>
+            <p class="text-gray-600">Today Uses: <span id="profileAgentUses" class="font-bold">0</span>/<span id="maxUses" class="font-bold">0</span></p>
+          </div>
+        </form>
+        <button id="editProfileBtn" class="mt-6 w-full bg-purple-600 text-white py-2 rounded-lg font-semibold hover:bg-purple-700 transition">Edit Profile</button>
+      </div>
+    </section>
 
-        // Objects with drawing functions (using Canvas shapes and lines)
-        const objects = [
-            {
-                name: 'ball',
-                hint: 'A round object used in sports',
-                draw: function() {
-                    ctx.beginPath();
-                    ctx.arc(150, 100, 50, 0, Math.PI * 2);
-                    ctx.fillStyle = 'red';
-                    ctx.fill();
-                    ctx.strokeStyle = 'black';
-                    ctx.stroke();
-                }
-            },
-            {
-                name: 'house',
-                hint: 'A place where people live',
-                draw: function() {
-                    // Base rectangle
-                    ctx.fillStyle = 'lightblue';
-                    ctx.fillRect(100, 80, 100, 80);
-                    ctx.strokeRect(100, 80, 100, 80);
-                    // Roof triangle
-                    ctx.beginPath();
-                    ctx.moveTo(100, 80);
-                    ctx.lineTo(150, 40);
-                    ctx.lineTo(200, 80);
-                    ctx.closePath();
-                    ctx.fillStyle = 'gray';
-                    ctx.fill();
-                    ctx.stroke();
-                    // Door
-                    ctx.fillStyle = 'brown';
-                    ctx.fillRect(130, 120, 20, 40);
-                }
-            },
-            {
-                name: 'tree',
-                hint: 'A tall plant with leaves',
-                draw: function() {
-                    // Trunk
-                    ctx.fillStyle = 'brown';
-                    ctx.fillRect(145, 140, 10, 60);
-                    // Leaves (three circles)
-                    ctx.fillStyle = 'green';
-                    ctx.beginPath();
-                    ctx.arc(150, 100, 40, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.beginPath();
-                    ctx.arc(120, 120, 30, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.beginPath();
-                    ctx.arc(180, 120, 30, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-            },
-            {
-                name: 'cloud',
-                hint: 'A fluffy thing in the sky',
-                draw: function() {
-                    ctx.fillStyle = 'white';
-                    ctx.beginPath();
-                    ctx.arc(120, 100, 30, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.beginPath();
-                    ctx.arc(150, 100, 40, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.beginPath();
-                    ctx.arc(180, 100, 30, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.strokeStyle = 'gray';
-                    ctx.stroke();
-                }
-            },
-            {
-                name: 'bird',
-                hint: 'A flying animal with wings',
-                draw: function() {
-                    // Body
-                    ctx.fillStyle = 'blue';
-                    ctx.beginPath();
-                    ctx.ellipse(150, 100, 40, 20, 0, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.strokeStyle = 'black';
-                    ctx.stroke();
-                    // Wings
-                    ctx.fillStyle = 'lightblue';
-                    ctx.beginPath();
-                    ctx.ellipse(130, 90, 20, 10, 0, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.beginPath();
-                    ctx.ellipse(170, 90, 20, 10, 0, 0, Math.PI * 2);
-                    ctx.fill();
-                    // Beak
-                    ctx.fillStyle = 'orange';
-                    ctx.beginPath();
-                    ctx.moveTo(180, 100);
-                    ctx.lineTo(190, 95);
-                    ctx.lineTo(190, 105);
-                    ctx.fill();
-                }
-            },
-            {
-                name: 'sun',
-                hint: 'A bright star in the sky',
-                draw: function() {
-                    ctx.fillStyle = 'yellow';
-                    ctx.beginPath();
-                    ctx.arc(150, 100, 50, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.strokeStyle = 'orange';
-                    ctx.stroke();
-                    // Rays
-                    ctx.strokeStyle = 'orange';
-                    for (let i = 0; i < 8; i++) {
-                        ctx.beginPath();
-                        ctx.moveTo(150, 100);
-                        ctx.lineTo(150 + 70 * Math.cos(i * Math.PI / 4), 100 + 70 * Math.sin(i * Math.PI / 4));
-                        ctx.stroke();
-                    }
-                }
-            }
-        ];
+    <!-- GAME SUBPAGE -->
+    <section id="gamePage" class="hidden">
+      <h2 class="text-3xl font-bold mb-4 text-purple-700 text-center">🎲 Guess the Numbers!</h2>
+      <p class="mb-6 text-center text-gray-700 max-w-2xl mx-auto">Use your points to predict 4D, 3D, or 2D numbers. Live draws happen twice daily at 12:00 PM and 6:00 PM UTC. Countdown: <span id="countdown" class="font-bold text-purple-700"></span></p>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="col-span-2">
+          <h3 class="font-semibold mb-2 text-purple-700">Your Predictions (25 Columns)</h3>
+          <div id="guessColumns" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 max-h-96 overflow-y-auto border border-gray-300 rounded-lg p-4 bg-gray-50"></div>
+          <div class="mt-4 flex flex-col sm:flex-row gap-4 justify-between items-center">
+            <div class="flex gap-2">
+              <button id="submitGuessesBtn" class="bg-purple-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-purple-700 transition shadow-md">Submit Guesses</button>
+              <button id="clearGuessesBtn" class="text-purple-600 hover:underline font-semibold">Clear All</button>
+            </div>
+            <p id="nextDrawTime" class="text-sm text-gray-500 text-center"></p>
+          </div>
+          <p id="gameFeedback" class="mt-4 text-center font-semibold text-red-600 min-h-6"></p>
+        </div>
+        <div class="space-y-4">
+          <div class="bg-purple-50 p-4 rounded-lg shadow-inner">
+            <h4 class="font-semibold mb-2 text-purple-700">Points Balance</h4>
+            <p class="text-2xl font-bold">Points: <span id="pointsBalance">0</span></p>
+            <button id="buyPointsBtn" class="mt-3 w-full bg-purple-600 text-white py-2 rounded-lg font-semibold hover:bg-purple-700 transition">Buy 100 Points ($1.00)</button>
+          </div>
+          <div id="lastDraw" class="bg-green-50 p-4 rounded-lg shadow-inner">
+            <h4 class="font-semibold mb-2 text-green-700">Last Draw (Real-Time UTC)</h4>
+            <p id="lastWinningNumber" class="text-3xl font-bold text-red-600">----</p>
+            <ul class="mt-2 text-sm text-gray-700 space-y-1">
+              <li>3D: <span id="lastWinning3D">---</span></li>
+              <li>2D: <span id="lastWinning2D">--</span></li>
+            </ul>
+            <p class="text-xs text-gray-500 mt-2">Draw Time: <span id="drawTime">----</span></p>
+          </div>
+          <div id="winningsSection" class="bg-yellow-50 p-4 rounded-lg shadow-inner hidden">
+            <h4 class="font-semibold mb-2 text-yellow-700">Your Wins!</h4>
+            <p class="text-lg text-green-600">You won: <span id="userWinnings" class="font-bold"></span> points</p>
+            <div id="confetti" class="hidden">
+              <div class="confetti text-4xl">🎊🎉🎊🎉</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-        let currentObject;
-        let score = 0;
-        let attempts = 0;
-        let hintUsed = false;
+    <!-- AI PERMAWEB SUBPAGE -->
+    <section id="agentPage" class="hidden max-w-4xl mx-auto">
+      <h2 class="text-3xl font-bold mb-6 text-purple-700 text-center">🤖 AI Permaweb - Passive Income</h2>
+      <p class="mb-6 text-center text-gray-700 max-w-2xl mx-auto">Invest long-term with AI Agents. Stake points and earn 1-5% random returns twice daily. Results are permanent and consistent.</p>
+      <p class="mb-4 text-center text-gray-600">Agent Price: 0.05 $SOL or 1 $AO | Bonus: 250 points on purchase | Stakes point for income | Airdrop to $GWT tokens.</p>
+      <div class="bg-purple-50 rounded-lg p-6 shadow-inner">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+          <div>
+            <h3 class="font-semibold mb-2 text-purple-700">Your Agents</h3>
+            <p class="text-lg">Owned: <span id="ownedAgents" class="font-bold">0</span></p>
+            <p class="text-sm text-gray-600">Uses today: <span id="agentUsesToday" class="font-bold">0</span>/<span id="maxLives" class="font-bold">0</span></p>
+            <button id="buyAgentBtn" class="mt-3 w-full bg-purple-600 text-white py-2 rounded-lg font-semibold hover:bg-purple-700 transition">Buy Agent (0.05 SOL / 1 AO)</button>
+          </div>
+          <div>
+            <h3 class="font-semibold mb-2 text-purple-700">Stake Points</h3>
+            <form id="stakeForm" class="space-y-2">
+              <input type="number" id="stakePointsInput" min="1" placeholder="Points to stake (min 1)" required class="w-full p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500" />
+              <button type="submit" class="w-full bg-purple-600 text-white py-2 rounded-lg font-semibold hover:bg-purple-700 transition">Stake & Activate</button>
+            </form>
+            <p class="mt-2 text-sm text-gray-600">Total Staked Points: <span id="stakeDisplay" class="font-bold">0</span></p>
+          </div>
+        </div>
+        <div>
+          <h3 class="font-semibold mb-2 text-purple-700">Recent Passive Income</h3>
+          <ul id="passiveIncomeLog" class="max-h-48 overflow-y-auto border border-gray-300 rounded-lg p-4 bg-white text-sm">
+            <li class="text-gray-500">No income yet. Stake points!</li>
+          </ul>
+          <button id="claimIncomeBtn" class="mt-3 w-full bg-green-600 text-white py-2 rounded-lg font-semibold hover:bg-green-700 transition">Claim All Income</button>
+        </div>
+      </div>
+    </section>
 
-        function clearCanvas() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+    <!-- DEPOSIT SUBPAGE -->
+    <section id="depositPage" class="hidden max-w-md mx-auto">
+      <h2 class="text-4xl font-bold mb-6 text-purple-700 text-center">Deposit Points</h2>
+      <p class="mb-6 text-center text-gray-700">Buy points to fuel your guesses and investments.</p>
+      <div class="bg-purple-50 p-6 rounded-lg shadow-inner">
+        <form id="depositForm" class="space-y-4">
+          <label class="block">
+            <span class="text-gray-700 font-medium">Jumlah Deposit (USD minimal $1)</span>
+            <input type="number" id="depositAmount" min="1" step="0.01" value="1" required class="mt-1 block w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </label>
+          <label class="block">
+            <span class="text-gray-700 font-medium">Metode Pembayaran</span>
+            <select id="paymentMethod" class="mt-1 block w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+              <option value="usd">USD (Kartu Kredit / Transfer)</option>
+              <option value="sol">$SOL</option>
+              <option value="ao">$AO</option>
+            </select>
+          </label>
+          <div id="cryptoInfo" class="text-sm text-gray-600"></div>
+          <button type="submit" class="w-full bg-purple-600 text-white py-2 rounded hover:bg-purple-700 transition">Deposit Now</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="bg-gray-800 text-white text-center py-6 mt-12">
+      <p>&copy; 2024 Guess What? Project. Play responsibly!</p>
+      <p class="text-sm mt-2">Enjoy real-time draws and passive income features.</p>
+    </footer>
+  </section>
+</div>
+
+<script>
+(() => {
+  // Wait for Firebase to load
+  document.addEventListener('DOMContentLoaded', () => {
+    const { auth, db } = window.firebaseApp;
+    let user = null;
+    let guesses = Array(25).fill(null).map(() => ({ number: '', type: '4D' }));
+    let nextDrawHours = [12, 18];
+    let lastWinning = { '4D': '----', '3D': '----', '2D': '--', drawTime: '----' };
+    let agentIncomes = [];
+    let interval = null;
+    let userData = { points: 25, agents: 0, agentUsesToday: 0, stakedPoints: 0, incomeLog: [] };
+
+    // DOM Elements (Compiled from all sections)
+    const modal = document.getElementById('modal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalMessage = document.getElementById('modalMessage');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const authPage = document.getElementById('authPage');
+    const dashboardPage = document.getElementById('dashboardPage');
+    const welcomeMsg = document.getElementById('welcomeMsg');
+    const welcomeUsername = document.getElementById('welcomeUsername');
+    const nextDraw = document.getElementById('nextDraw');
+
+    const profilePage = document.getElementById('profilePage');
+    const gamePage = document.getElementById('gamePage');
+    const agentPage = document.getElementById('agentPage');
+    const depositPage = document.getElementById('depositPage');
+
+    const navProfileBtn = document.getElementById('navProfileBtn');
+    const navGameBtn = document.getElementById('navGameBtn');
+    const navAgentBtn = document.getElementById('navAgentBtn');
+    const navDepositBtn = document.getElementById('navDepositBtn');
+    const navLogoutBtn = document.getElementById('navLogoutBtn');
+
+    const tabRegister = document.getElementById('tab-register');
+    const tabLogin = document.getElementById('tab-login');
+    const registerForm = document.getElementById('registerForm');
+    const loginForm = document.getElementById('loginForm');
+    const forgotPasswordLink = document.getElementById('forgotPasswordLink');
+    const regUsername = document.getElementById('regUsername');
+    const regEmail = document.getElementById('regEmail');
+    const regPassword = document.getElementById('regPassword');
+    const loginEmail = document.getElementById('loginEmail');
+    const loginPassword = document.getElementById('loginPassword');
+
+    const profileUsername = document.getElementById('profileUsername');
+    const profilePoints = document.getElementById('profilePoints');
+    const profileAgents = document.getElementById('profileAgents');
+    const profileAgentUses = document.getElementById('profileAgentUses');
+    const maxUses = document.getElementById('maxUses');
+    const editProfileBtn = document.getElementById('editProfileBtn');
+
+    const guessColumns = document.getElementById('guessColumns');
+    const submitGuessesBtn = document.getElementById('submitGuessesBtn');
+    const clearGuessesBtn = document.getElementById('clearGuessesBtn');
+    const gameFeedback = document.getElementById('gameFeedback');
+    const nextDrawTime = document.getElementById('nextDrawTime');
+    const pointsBalance = document.getElementById('pointsBalance');
+    const buyPointsBtn = document.getElementById('buyPointsBtn');
+    const lastWinningNumber = document.getElementById('lastWinningNumber');
+    const lastWinning3D = document.getElementById('lastWinning3D');
+    const lastWinning2D = document.getElementById('lastWinning2D');
+    const drawTime = document.getElementById('drawTime');
+    const winningsSection = document.getElementById('winningsSection');
+    const userWinnings = document.getElementById('userWinnings');
+    const countdown = document.getElementById('countdown');
+
+    const ownedAgents = document.getElementById('ownedAgents');
+    const agentUsesToday = document.getElementById('agentUsesToday');
+    const maxLives = document.getElementById('maxLives');
+    const buyAgentBtn = document.getElementById('buyAgentBtn');
+    const stakeForm = document.getElementById('stakeForm');
+    const stakePointsInput = document.getElementById('stakePointsInput');
+    const passiveIncomeLogEl = document.getElementById('passiveIncomeLog');
+    const claimIncomeBtn = document.getElementById('claimIncomeBtn');
+    const stakeDisplay = document.getElementById('stakeDisplay');
+
+    const depositForm = document.getElementById('depositForm');
+    const depositAmount = document.getElementById('depositAmount');
+    const paymentMethod = document.getElementById('paymentMethod');
+    const cryptoInfo = document.getElementById('cryptoInfo');
+
+    // Utils
+    function showModal(title, message) {
+      modalTitle.textContent = title;
+      modalMessage.textContent = message;
+      modal.classList.remove('hidden');
+      modal.querySelector('.modal').classList.add('shake');
+    }
+    function hideModal() {
+      modal.classList.add('hidden');
+    }
+    function showPage(pageId) {
+      [profilePage, gamePage, agentPage, depositPage].forEach(p => p.classList.add('hidden'));
+      const page = document.getElementById(pageId);
+      if (page) page.classList.remove('hidden');
+    }
+
+    function checkAuth() {
+      onAuthStateChanged(auth, async (firebaseUser) => {
+        if (firebaseUser) {
+          user = firebaseUser;
+          const userDoc = await getDoc(doc(db, "users", user.uid));
+          if (userDoc.exists()) userData = userDoc.data();
+          updateUIForDashboard();
+        } else {
+          user = null;
+          updateUIForAuth();
         }
+      });
+    }
 
-        function newObject() {
-            currentObject = objects[Math.floor(Math.random() * objects.length)];
-            hintUsed = false;
-            attempts = 0;
-            clearCanvas();
-            currentObject.draw();
-            feedbackEl.textContent = 'Ready to guess!';
-            hintEl.style.display = 'none';
-            hintEl.textContent = '';
-            attemptsEl.textContent = attempts;
-        }
+    function updateUIForAuth() {
+      authPage.classList.remove('hidden');
+      dashboardPage.classList.add('hidden');
+    }
 
-        function checkGuess() {
-            const guess = guessInput.value.toLowerCase().trim();
-            if (guess === currentObject.name) {
-                feedbackEl.textContent = 'Correct! Well done.';
-                score += 10;
-                scoreEl.textContent = `Score: ${score}`;
-                setTimeout(newObject, 1500);
-            } else {
-                attempts++;
-                attemptsEl.textContent = attempts;
-                if (attempts >= 3) {
-                    feedbackEl.textContent = `Wrong! It was a ${currentObject.name}.`;
-                    setTimeout(newObject, 1500);
-                } else {
-                    feedbackEl.textContent = `Wrong! Try again (${3 - attempts} left).`;
-                }
-            }
-            guessInput.value = '';
-        }
+    function updateUIForDashboard() {
+      authPage.classList.add('hidden');
+      dashboardPage.classList.remove('hidden');
+      welcomeUsername.textContent = userData.username || '';
+      pointsBalance.textContent = userData.points.toLocaleString();
+      showPage('gamePage');
+      renderGuessColumns();
+      updateProfileDisplay();
+      updateAgentDisplay();
+      updateNextDraw();
+      interval = setInterval(updateCountdown, 1000);
+    }
 
-        function showHint() {
-            if (!hintUsed) {
-                hintEl.textContent = `Hint: ${currentObject.hint}`;
-                hintEl.style.display = 'block';
-                hintUsed = true;
-                if (score >= 2) score -= 2;
-                scoreEl.textContent = `Score: ${score}`;
-            }
-        }
+    function updateProfileDisplay() {
+      profileUsername.value = userData.username;
+      profilePoints.value = userData.points;
+      profileAgents.textContent = userData.agents || 0;
+      profileAgentUses.textContent = userData.agentUsesToday || 0;
+      maxUses.textContent = (userData.agents || 0) * 2;
+      stakeDisplay.textContent = userData.stakedPoints || 0;
+    }
 
-        function newGame() {
-            score = 0;
-            scoreEl.textContent = `Score: ${score}`;
-            newObject();
-        }
+    function updateAgentDisplay() {
+      ownedAgents.textContent = userData.agents || 0;
+      agentUsesToday.textContent = userData.agentUsesToday || 0;
+      maxLives.textContent = (userData.agents || 0) * 2;
+    }
 
-        submitBtn.addEventListener('click', checkGuess);
-        hintBtn.addEventListener('click', showHint);
-        resetBtn.addEventListener('click', newGame);
-        guessInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') checkGuess();
+    function renderGuessColumns() {
+      guessColumns.innerHTML = '';
+      guesses.forEach((guess, i) => {
+        const col = document.createElement('div');
+        col.className = `bg-white p-3 rounded-lg shadow-sm flex flex-col gap-2 transition ${guess.number ? 'complete' : ''}`;
+        const label = document.createElement('p');
+        label.textContent = `Col ${i + 1}`;
+        label.className = 'font-semibold text-purple-700 text-sm';
+        col.appendChild(label);
+        const typeSelect = document.createElement('select');
+        typeSelect.className = 'p-1 border border-gray-300 rounded text-sm';
+        ['4D', '3D', '2D'].forEach(type => {
+          const opt = document.createElement('option');
+          opt.value = type;
+          opt.textContent = type;
+          opt.selected = type === guess.type;
+          typeSelect.appendChild(opt);
         });
+        typeSelect.addEventListener('change', () => { guesses[i].type = typeSelect.value; });
+        col.appendChild(typeSelect);
+        const numInput = document.createElement('input');
+        numInput.type = 'text';
+        numInput.maxLength = 4;
+        numInput.placeholder = 'Number';
+        numInput.value = guess.number;
+        numInput.className = 'p-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-purple-500 text-center';
+        numInput.addEventListener('input', (e) => {
+          var val = e.target.value.replace(/\D/g, '').slice(0, 4);
+          e.target.value = val;
+          guesses[i].number = val;
+        });
+        col.appendChild(numInput);
+        guessColumns.appendChild(col);
+      });
+    }
 
-        // Start the game
-        newObject();
-    </script>
+    function updatePassiveIncomeLog() {
+      passiveIncomeLogEl.innerHTML = (userData.incomeLog || []).length ? userData.incomeLog.map(inc => `<li class="p-1">${inc.date}: +${inc.amount} points (${inc.rate}%)</li>`).join('') : '<li class="text-gray-500">No income yet. Stake points!</li>';
+    }
+
+    function generateRandom4D() {
+      return String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+    }
+
+    function getNextDrawTime() {
+      const now = new Date();
+      const utcHour = now.getUTCHours();
+      let nextHour = utcHour < 12 ? 12 : (utcHour < 18 ? 18 : 12);
+      let nextDraw = new Date(now);
+      if (utcHour >= 18) nextDraw.setUTCDate(nextDraw.getUTCDate() + 1);
+      nextDraw.setUTCHours(nextHour, 0, 0, 0);
+      return nextDraw;
+    }
+
+    function updateCountdown() {
+      const nextDrawDate = getNextDrawTime();
+      const now = new Date();
+      const diff = nextDrawDate - now;
+      if (diff <= 0) {
+        countdown.textContent = 'Drawing now!';
+        const winning = { '4D': generateRandom4D(), '3D': generateRandom4D().slice(-3), '2D': generateRandom4D().slice(-2), drawTime: new Date().toISOString() };
+        lastWinning = winning;
+        updateLastWinning();
+        return;
+      }
+      const hours = Math.floor(diff / 3600000);
+      const minutes = Math.floor((diff % 3600000) / 60000);
+      const seconds = Math.floor((diff % 60000) / 1000);
+      countdown.textContent = `${hours}h ${minutes}m ${seconds}s`;
+    }
+
+    function updateLastWinning() {
+      lastWinningNumber.textContent = lastWinning['4D'];
+      lastWinning3D.textContent = lastWinning['4D'].slice(-3);
+      lastWinning2D.textContent = lastWinning['4D'].slice(-2);
+      drawTime.textContent = new Date(lastWinning.drawTime).toLocaleString();
+    }
+
+    function updateNextDraw() {
+      const nextDrawTimeStr = getNextDrawTime().toLocaleString();
+      nextDraw.innerHTML = `Next draw: ${nextDrawTimeStr}`;
+    }
+
+    // Auth Events
+    tabRegister.addEventListener('click', () => {
+      tabRegister.classList.add('border-blue-600', 'text-blue-600');
+      tabLogin.classList.remove('border-blue-600', 'text-blue-600');
+      registerForm.classList.remove('hidden');
+      loginForm.classList.add('hidden');
+    });
+
+    tabLogin.addEventListener('click', () => {
+      tabLogin.classList.add('border-blue-600', 'text-blue-600');
+      tabRegister.classList.remove('border-blue-600', 'text-blue-600');
+      loginForm.classList.remove('hidden');
+      registerForm.classList.add('hidden');
+    });
+
+    registerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = regUsername.value.trim();
+      const email = regEmail.value.trim();
+      const password = regPassword.value;
+      if (!username || !password) {
+        showModal('Error', 'Please fill in all fields.');
+        return;
+      }
+      try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        const user = userCredential.user;
+        await setDoc(doc(db, "users", user.uid), {
+          username,
+          email,
+          points: 25,
+          agents: 0,
+          agentUsesToday: 0,
+          stakedPoints: 0,
+          incomeLog: [],
+          createdAt: new Date(),
+        });
+        showModal('Success!', 'Registration successful.');
+        registerForm.reset();
+        tabLogin.click();
+      } catch (error) {
+        showModal('Error', error.message);
+      }
+    });
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = loginEmail.value.trim();
+      const password = loginPassword.value;
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        showModal('Success!', 'Login successful.');
+        loginForm.reset();
+      } catch (error) {
+        showModal('Error', error.message);
+      }
+    });
+
+    forgotPasswordLink.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const email = prompt('Enter your email for password reset:');
+      if (email) {
+        try {
+          await sendPasswordResetEmail(auth, email);
+          showModal('Email Sent', 'Check your email for reset instructions.');
+        } catch (error) {
+          showModal('Error', error.message);
+        }
+      }
+    });
+
+    // Dashboard Events
+    navProfileBtn.addEventListener('click', () => { showPage('profilePage'); updateProfileDisplay(); });
+    navGameBtn.addEventListener('click', () => { showPage('gamePage'); renderGuessColumns(); updateLastWinning(); });
+    navAgentBtn.addEventListener('click', () => { showPage('agentPage'); updateAgentDisplay(); updatePassiveIncomeLog(); });
+    navDepositBtn.addEventListener('click', () => showPage('depositPage'));
+    navLogoutBtn.addEventListener('click', async () => {
+      clearInterval(interval);
+      await signOut(auth);
+    });
+
+    editProfileBtn.addEventListener('click', () => {
+      showModal('Info', 'Feature coming soon!');
+    });
+
+    buyPointsBtn.addEventListener('click', () => {
+      showModal('Info', 'Redirect to payment gateway.');
+    });
+
+    submitGuessesBtn.addEventListener('click', async () => {
+      const validGuesses = guesses.filter(g => g.number && g.number.length === { '4D': 4, '3D': 3, '2D': 2 }[g.type]);
+      if (validGuesses.length === 0) {
+        gameFeedback.textContent = 'Fill at least one column!';
+        return;
+      }
+      if (userData.points < validGuesses.length) {
+        gameFeedback.textContent = 'Not enough points!';
+        return;
+      }
+      userData.points -= validGuesses.length;
+      const winning = lastWinning;
+      let totalWin = 0;
+      validGuesses.forEach(g => {
+        const mult = { '4D': 100000, '3D': 10000, '2D': 1000 }[g.type];
+        if (g.number === winning[g.type]) {
+          totalWin += mult;
+        }
+      });
+      userData.points += totalWin;
+      await updateDoc(doc(db, "users", user.uid), { points: increment(totalWin - validGuesses.length) });
+      gameFeedback.textContent = '';
+      pointsBalance.textContent = userData.points.toLocaleString();
+      if (totalWin > 0) {
+        winningsSection.classList.remove('hidden');
+        userWinnings.textContent = totalWin.toLocaleString();
+      }
+      showModal('Results!', `Winning: ${winning['4D']}. You won ${totalWin} points!`);
+    });
+
+    clearGuessesBtn.addEventListener('click', () => {
+      guesses.forEach(g => { g.number = ''; g.type = '4D'; });
+      renderGuessColumns();
+    });
+
+    buyAgentBtn.addEventListener('click', async () => {
+      userData.agents += 1;
+      userData.points += 250;
+      await updateDoc(doc(db, "users", user.uid), { agents: increment(1), points: increment(250) });
+      updateAgentDisplay();
+      updateProfileDisplay();
+      showModal('Purchase Successful', 'Agent added!');
+    });
+
+    stakeForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const stake = parseInt(stakePointsInput.value);
+      if (isNaN(stake) || stake < 1) {
+        showModal('Error', 'Invalid stake amount.');
+        return;
+      }
+      if (stake > userData.points) {
+        showModal('Error', 'Insufficient points.');
+        return;
+      }
+      const maxUses = userData.agents * 2;
+      if (userData.agentUsesToday >= maxUses) {
+        showModal('Error', 'Max uses today reached.');
+        return;
+      }
+      userData.points -= stake;
+      userData.agentUsesToday += 1;
+      const rate = Math.random() * 4 + 1;
+      const income = Math.floor(stake * (rate / 100));
+      userData.stakedPoints = (userData.stakedPoints || 0) + stake + income;
+      userData.incomeLog.push({ date: new Date().toLocaleString(), amount: income, rate: rate.toFixed(2) });
+      await updateDoc(doc(db, "users", user.uid), {
+        points: increment(-stake + income),
+        agentUsesToday: increment(1),
+        stakedPoints: increment(stake + income),
+        incomeLog: userData.incomeLog,
+      });
+      updateAgentDisplay();
+      updatePassiveIncomeLog();
+      showModal('Income!', `Earned ${income} points at ${rate.toFixed(2)}%.`);
+    });
+
+    claimIncomeBtn.addEventListener('click', () => {
+      userData.incomeLog = [];
+      showModal('Claimed!', 'Income logged.');
+    });
+
+    // Deposit with crypto prices
+    let solPrice = 0, aoPrice = 0;
+    async function fetchCryptoPrices() {
+      try {
+        const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana,aurora&vs_currencies=usd');
+        const data = await res.json();
+        solPrice = data.solana?.usd || 0;
+        aoPrice = data.aurora?.usd || 0;
+      } catch {
+        console.log('Failed to fetch prices');
+      }
+    }
+    fetchCryptoPrices();
+    depositAmount.addEventListener('input', () => {
+      const usd = parseFloat(depositAmount.value);
+      if (paymentMethod.value === 'sol') {
+        cryptoInfo.textContent = `Approx. ${ (usd / solPrice).toFixed(6) } $SOL`;
+      } else if (paymentMethod.value === 'ao') {
+        cryptoInfo.textContent = `Approx. ${ (usd / aoPrice).toFixed(6) } $AO`;
+      }
+    });
+    paymentMethod.addEventListener('change', () => depositAmount.dispatchEvent(new Event('input')));
+
+    depositForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const usd = parseFloat(depositAmount.value);
+      if (usd < 1) {
+        showModal('Error', 'Min $1.');
+        return;
+      }
+      const points = usd * 10;
+      await updateDoc(doc(db, "users", user.uid), { points: increment(points) });
+      userData.points += points;
+      pointsBalance.textContent = userData.points.toLocaleString();
+      showModal('Deposit!', `Credited ${points} points.`);
+    });
+
+    closeModalBtn.addEventListener('click', hideModal);
+
+    // Check auth on load
+    checkAuth();
+  });
+})();
+</script>
 </body>
 </html>
 </content>
